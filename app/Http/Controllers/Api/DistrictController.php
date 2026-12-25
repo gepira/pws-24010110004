@@ -4,12 +4,13 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\District;
+use App\Models\City;
+use App\Http\Resources\DistrictResource;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 
 class DistrictController extends Controller
 {
-    // GET semua data
     public function index()
     {
         $districts = District::with('city')->get();
@@ -17,11 +18,10 @@ class DistrictController extends Controller
         return response()->json([
             'status' => 'success',
             'message' => 'Berhasil mendapatkan semua data district',
-            'data' => $districts
+            'data' => DistrictResource::collection($districts)
         ], 200);
     }
 
-    // GET berdasarkan ID
     public function show($id)
     {
         $district = District::with('city')->find($id);
@@ -36,29 +36,31 @@ class DistrictController extends Controller
         return response()->json([
             'status' => 'success',
             'message' => 'Berhasil mendapatkan detail district',
-            'data' => $district
+            'data' => new DistrictResource($district)
         ], 200);
     }
 
-    // POST tambah data
     public function store(Request $request)
     {
         $validated = $request->validate([
-            'city_id' => 'required|exists:cities,id',
+            'city_id' => [
+                'required',
+                Rule::exists('cities', 'id')->whereNull('deleted_at'),
+            ],
             'code' => 'required|unique:districts,code',
             'name' => 'required|string|max:255',
         ]);
 
         $district = District::create($validated);
+        $district->load('city');
 
         return response()->json([
             'status' => 'success',
             'message' => 'Berhasil menambahkan data district',
-            'data' => $district
+            'data' => new DistrictResource($district)
         ], 201);
     }
 
-    // PUT update data
     public function update(Request $request, $id)
     {
         $district = District::find($id);
@@ -71,7 +73,10 @@ class DistrictController extends Controller
         }
 
         $validated = $request->validate([
-            'city_id' => 'required|exists:cities,id',
+            'city_id' => [
+                'required',
+                Rule::exists('cities', 'id')->whereNull('deleted_at'),
+            ],
             'code' => [
                 'required',
                 Rule::unique('districts', 'code')->ignore($district->id),
@@ -80,15 +85,15 @@ class DistrictController extends Controller
         ]);
 
         $district->update($validated);
+        $district->load('city');
 
         return response()->json([
             'status' => 'success',
             'message' => 'Berhasil mengubah data district',
-            'data' => $district
+            'data' => new DistrictResource($district)
         ], 200);
     }
 
-    // DELETE hapus data
     public function destroy($id)
     {
         $district = District::find($id);
@@ -102,9 +107,34 @@ class DistrictController extends Controller
 
         $district->delete();
 
+        return response()->noContent();
+    }
+
+    public function restore($id)
+    {
+        $district = District::onlyTrashed()->find($id);
+
+        if (!$district) {
+            return response()->json([
+                'message' => 'Data not found.'
+            ], 404);
+        }
+
+        $city = City::withTrashed()->find($district->city_id);
+
+        if (!$city || $city->trashed()) {
+            return response()->json([
+                'message' => 'City is deleted.'
+            ], 409);
+        }
+
+        $district->restore();
+        $district->load('city');
+
         return response()->json([
             'status' => 'success',
-            'message' => 'Berhasil menghapus data district'
+            'message' => 'District restored successfully.',
+            'data' => new DistrictResource($district)
         ], 200);
     }
 }
