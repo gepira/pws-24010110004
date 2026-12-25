@@ -10,7 +10,6 @@ use App\Models\Province;
 
 class ProvinceController extends Controller
 {
-    // GET semua Province
     public function index()
     {
         return ProvinceResource::collection(
@@ -18,7 +17,6 @@ class ProvinceController extends Controller
         );
     }
 
-    // POST tambah Province
     public function store(ProvinceRequest $request)
     {
         $province = Province::create($request->validated());
@@ -26,31 +24,59 @@ class ProvinceController extends Controller
         return new ProvinceResource($province);
     }
 
-    // GET detail Province
-    public function show(Province $province)
+    public function show($id)
     {
+        $province = Province::find($id);
+
+        if (!$province) {
+            return response()->json([
+                'message' => 'Data province tidak ditemukan'
+            ], 404);
+        }
+
         return new ProvinceResource($province);
     }
 
-    // PUT update Province
-    public function update(ProvinceRequest $request, Province $province)
+    public function update(ProvinceRequest $request, $id)
     {
+        $province = Province::find($id);
+
+        if (!$province) {
+            return response()->json([
+                'message' => 'Data province tidak ditemukan'
+            ], 404);
+        }
+
         $province->update($request->validated());
 
         return new ProvinceResource($province);
     }
 
-    // DELETE Province
-    public function destroy(Province $province)
+    public function destroy($id)
     {
+        $province = Province::find($id);
+
+        if (!$province) {
+            return response()->json([
+                'message' => 'Data province tidak ditemukan'
+            ], 404);
+        }
+
         $province->delete();
 
         return response()->noContent();
     }
 
-    // GET City berdasarkan Province
-    public function cities(Province $province)
+    public function cities($province)
     {
+        $province = Province::find($province);
+
+        if (!$province) {
+            return response()->json([
+                'message' => 'Data province tidak ditemukan'
+            ], 404);
+        }
+
         $cities = $province->cities()
             ->with('province')
             ->paginate(10);
